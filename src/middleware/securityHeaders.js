@@ -13,7 +13,7 @@ export function securityHeaders(_req, res, next) {
       "default-src 'self'",
       "script-src 'self'",
       "style-src 'self'",
-      "img-src 'self' data:",
+      "img-src 'self' data: blob:",
       "media-src 'self' blob:",
       "connect-src 'self'",
       "font-src 'self'",

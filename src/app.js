@@ -12,6 +12,10 @@ import * as defaultOpenFoodFacts from './services/openFoodFacts.js';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const PUBLIC_DIR = path.resolve(__dirname, '../public');
+const ZXING_UMD_PATH = path.resolve(
+  __dirname,
+  '../node_modules/@zxing/library/umd/index.min.js'
+);
 
 /**
  * Express uygulamasını oluşturur (bağımlılık enjeksiyonu ile test edilebilir fabrika).
@@ -58,8 +62,16 @@ export function createApp({
   });
 
   // -------------------------------------------------------------------------
-  // 4. Statik Ön Yüz Dosyaları (Sıfır CDN, Vanilla HTML/CSS/JS)
+  // 4. Statik Ön Yüz Dosyaları (Sıfır CDN, Vanilla HTML/CSS/JS + Yerel ZXing)
   // -------------------------------------------------------------------------
+  app.get('/vendor/zxing.min.js', (_req, res, next) => {
+    res.setHeader('Cache-Control', 'public, max-age=86400');
+    res.type('application/javascript; charset=utf-8');
+    res.sendFile(ZXING_UMD_PATH, (err) => {
+      if (err) next(err);
+    });
+  });
+
   app.use(express.static(PUBLIC_DIR));
 
   // Merkezi hata yakalayıcı — iç yığın izini (stack trace) kullanıcıya sızdırmaz

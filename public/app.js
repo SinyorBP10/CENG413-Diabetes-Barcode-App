@@ -26,6 +26,7 @@ const state = {
   historyFilter: '',
   cameraStream: null,
   cameraLoopId: null,
+  zxingReader: null,
   scanningLocked: false,
 };
 
@@ -289,10 +290,30 @@ async function performScan(barcode) {
 }
 
 // ---------------------------------------------------------------------------
-// Canlı Kamera Tarayıcı (BarcodeDetector API + Zarif Türkçe Yedek)
+// Canlı Kamera & Fotoğraf Barkod Tarayıcı (BarcodeDetector + Yerel ZXing Yedeği)
 // ---------------------------------------------------------------------------
 function setCameraStatus(message) {
   document.getElementById('camera-status').textContent = message;
+}
+
+function createZxingReader() {
+  if (!window.ZXing || !window.ZXing.BrowserMultiFormatReader) {
+    return null;
+  }
+  const hints = new Map();
+  if (window.ZXing.DecodeHintType && window.ZXing.BarcodeFormat) {
+    const BF = window.ZXing.BarcodeFormat;
+    hints.set(window.ZXing.DecodeHintType.POSSIBLE_FORMATS, [
+      BF.EAN_13,
+      BF.EAN_8,
+      BF.UPC_A,
+      BF.UPC_E,
+      BF.CODE_128,
+      BF.CODE_39,
+      BF.ITF,
+    ]);
+  }
+  return new window.ZXing.BrowserMultiFormatReader(hints, 250);
 }
 
 function stopCamera() {
@@ -300,11 +321,22 @@ function stopCamera() {
     cancelAnimationFrame(state.cameraLoopId);
     state.cameraLoopId = null;
   }
+  if (state.zxingReader) {
+    try {
+      state.zxingReader.reset();
+    } catch {
+      // Kapatma sırasında hata oluşsa bile akışı temizle
+    }
+    state.zxingReader = null;
+  }
   if (state.cameraStream) {
     state.cameraStream.getTracks().forEach((track) => track.stop());
     state.cameraStream = null;
   }
   const video = document.getElementById('camera-video');
+  if (video.srcObject && typeof video.srcObject.getTracks === 'function') {
+    video.srcObject.getTracks().forEach((track) => track.stop());
+  }
   video.srcObject = null;
   document.getElementById('camera-viewport').classList.add('hidden');
   document.getElementById('start-camera-btn').disabled = false;
@@ -312,68 +344,158 @@ function stopCamera() {
   state.scanningLocked = false;
 }
 
+async function onBarcodeDetected(rawCode) {
+  const detected = String(rawCode || '').trim();
+  if (!detected || state.scanningLocked) return;
+  state.scanningLocked = true;
+  setCameraStatus(`Barkod algılandı: ${detected}`);
+  stopCamera();
+  await performScan(detected);
+}
+
 async function startCamera() {
-  if (!('BarcodeDetector' in window)) {
+  if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') {
     setCameraStatus(
-      'Bu tarayıcı yerleşik BarcodeDetector API özelliğini desteklemiyor. Barkodu manuel girebilir veya hızlı demo butonlarını kullanabilirsiniz.'
+      'Canlı kamera erişimi kullanılamıyor (HTTPS veya kamera izni gereklidir). "Fotoğraftan Oku" butonunu veya manuel girişi kullanabilirsiniz.'
     );
     return;
   }
 
-  if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') {
+  const video = document.getElementById('camera-video');
+  const hasNativeDetector = 'BarcodeDetector' in window;
+  const hasZxing = Boolean(window.ZXing && window.ZXing.BrowserMultiFormatReader);
+
+  if (!hasNativeDetector && !hasZxing) {
     setCameraStatus(
-      'Kamera erişimi kullanılamıyor (HTTPS veya kamera izni gereklidir). Barkodu manuel girebilir veya hızlı demo butonlarını kullanabilirsiniz.'
+      'Bu tarayıcı barkod tarayıcıyı başlatamadı. Barkodu manuel girebilir veya hızlı demo butonlarını kullanabilirsiniz.'
     );
     return;
   }
 
   try {
     setCameraStatus('Kamera başlatılıyor…');
-    const stream = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: { ideal: 'environment' } },
-      audio: false,
-    });
 
-    state.cameraStream = stream;
-    const video = document.getElementById('camera-video');
-    video.srcObject = stream;
-    await video.play();
+    if (hasNativeDetector) {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: 'environment' } },
+        audio: false,
+      });
+
+      state.cameraStream = stream;
+      video.srcObject = stream;
+      await video.play();
+
+      document.getElementById('camera-viewport').classList.remove('hidden');
+      document.getElementById('start-camera-btn').disabled = true;
+      document.getElementById('stop-camera-btn').disabled = false;
+      setCameraStatus('Kamera aktif (yerleşik tarayıcı). Barkodu kesikli çerçeveye hizalayın.');
+
+      const detector = new window.BarcodeDetector({
+        formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128'],
+      });
+
+      const detectFrame = async () => {
+        if (!state.cameraStream) return;
+        try {
+          if (!state.scanningLocked && video.readyState >= 2) {
+            const barcodes = await detector.detect(video);
+            if (barcodes.length > 0 && barcodes[0].rawValue) {
+              await onBarcodeDetected(barcodes[0].rawValue);
+              return;
+            }
+          }
+        } catch {
+          // Tek kare okuma hatasında tarama döngüsünü sürdür
+        }
+        state.cameraLoopId = requestAnimationFrame(detectFrame);
+      };
+
+      state.cameraLoopId = requestAnimationFrame(detectFrame);
+      return;
+    }
+
+    // Evrensel yedek: iPhone Safari, Windows Chrome/Edge, Firefox için yerel ZXing tarayıcı
+    const reader = createZxingReader();
+    state.zxingReader = reader;
 
     document.getElementById('camera-viewport').classList.remove('hidden');
     document.getElementById('start-camera-btn').disabled = true;
     document.getElementById('stop-camera-btn').disabled = false;
-    setCameraStatus('Kamera aktif. Barkodu kesikli çerçeveye hizalayın.');
+    setCameraStatus('Kamera aktif (evrensel tarayıcı). Barkodu kesikli çerçeveye yatay ve net hizalayın.');
 
-    const detector = new window.BarcodeDetector({
-      formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128'],
-    });
-
-    const detectFrame = async () => {
-      if (!state.cameraStream) return;
-      try {
-        if (!state.scanningLocked && video.readyState >= 2) {
-          const barcodes = await detector.detect(video);
-          if (barcodes.length > 0 && barcodes[0].rawValue) {
-            state.scanningLocked = true;
-            const detected = barcodes[0].rawValue.trim();
-            setCameraStatus(`Barkod algılandı: ${detected}`);
-            stopCamera();
-            await performScan(detected);
-            return;
-          }
+    await reader.decodeFromConstraints(
+      {
+        video: { facingMode: { ideal: 'environment' } },
+        audio: false,
+      },
+      video,
+      (result, _err) => {
+        if (result && typeof result.getText === 'function') {
+          onBarcodeDetected(result.getText());
         }
-      } catch {
-        // Tek kare okuma hatasında tarama döngüsünü sürdür
       }
-      state.cameraLoopId = requestAnimationFrame(detectFrame);
-    };
-
-    state.cameraLoopId = requestAnimationFrame(detectFrame);
+    );
   } catch {
     stopCamera();
     setCameraStatus(
-      'Kamera izni verilmedi veya cihazda kamera bulunamadı. Barkodu manuel olarak girebilirsiniz.'
+      'Kamera izni verilmedi veya cihazda kamera bulunamadı. "Fotoğraftan Oku" veya manuel barkod girişini kullanabilirsiniz.'
     );
+  }
+}
+
+async function handlePhotoScan(event) {
+  const input = event.target;
+  const file = input.files && input.files[0];
+  if (!file) return;
+
+  stopCamera();
+  setCameraStatus('Fotoğraftaki barkod okunuyor…');
+
+  const objectUrl = URL.createObjectURL(file);
+  try {
+    let detected = '';
+
+    if ('BarcodeDetector' in window && typeof createImageBitmap === 'function') {
+      try {
+        const bitmap = await createImageBitmap(file);
+        const detector = new window.BarcodeDetector({
+          formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128'],
+        });
+        const barcodes = await detector.detect(bitmap);
+        if (typeof bitmap.close === 'function') bitmap.close();
+        if (barcodes.length > 0 && barcodes[0].rawValue) {
+          detected = barcodes[0].rawValue;
+        }
+      } catch {
+        // Yerleşik okuyucu başarısız olursa ZXing ile tekrar dene
+      }
+    }
+
+    if (!detected) {
+      const reader = createZxingReader();
+      if (reader) {
+        const result = await reader.decodeFromImageUrl(objectUrl);
+        if (result && typeof result.getText === 'function') {
+          detected = result.getText();
+        }
+      }
+    }
+
+    if (detected) {
+      setCameraStatus(`Fotoğraftan barkod okundu: ${detected}`);
+      await performScan(detected);
+    } else {
+      setCameraStatus(
+        'Fotoğrafta net bir barkod tespit edilemedi. Daha yakından ve aydınlık bir fotoğraf deneyebilir veya barkodu elle girebilirsiniz.'
+      );
+    }
+  } catch {
+    setCameraStatus(
+      'Fotoğrafta barkod okunamadı. Barkodun yatay ve net göründüğünden emin olun veya elle girin.'
+    );
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+    input.value = '';
   }
 }
 
@@ -666,6 +788,7 @@ function init() {
     stopCamera();
     setCameraStatus('Kamera durduruldu.');
   });
+  document.getElementById('barcode-photo-input').addEventListener('change', handlePhotoScan);
 
   document.getElementById('product-form').addEventListener('submit', handleProductSubmit);
   document.getElementById('product-cancel-btn').addEventListener('click', resetProductForm);

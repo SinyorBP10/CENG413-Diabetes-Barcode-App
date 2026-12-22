@@ -7,7 +7,7 @@ CENG413 Yazılım Kalite Standartları dersi dönem projesi kapsamında gelişti
 ```text
 +-----------------------------------------------------------------------+
 |  Tarayıcı (public/index.html, styles.css, app.js — Sıfır CDN)        |
-|  - BarcodeDetector Kamera  - Sağlık Profilleri  - CRUD & Geçmiş UI   |
+|  - BarcodeDetector + Yerel ZXing Kamera/Fotoğraf  - CRUD & Geçmiş UI |
 +-----------------------------------+-----------------------------------+
                                     | HTTP / JSON (100 KB limit)
                                     v

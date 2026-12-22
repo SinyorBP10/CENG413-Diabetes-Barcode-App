@@ -173,3 +173,14 @@ test('POST /api/products geçersiz besin değerlerini 400 ile reddeder', async (
     assert.equal(bad.status, 400);
   });
 });
+
+test('GET /vendor/zxing.min.js harici CDN olmadan yerel olarak servis edilir', async () => {
+  const app = createApp({ db: createMockDb({ healthy: true }) });
+  await withServer(app, async (baseUrl) => {
+    const res = await fetch(`${baseUrl}/vendor/zxing.min.js`);
+    assert.equal(res.status, 200);
+    assert.ok((res.headers.get('content-type') || '').includes('javascript'));
+    const body = await res.text();
+    assert.ok(body.length > 10000);
+  });
+});

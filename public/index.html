@@ -136,16 +136,20 @@
         </div>
 
         <div class="card">
-          <h2 class="card-title">Kamera ile Canlı Barkod Tarama</h2>
-          <p class="muted-text">Tarayıcınızın yerleşik <code>BarcodeDetector</code> arayüzüyle kamera üzerinden barkod okutabilirsiniz.</p>
+          <h2 class="card-title">Kamera veya Fotoğraf ile Barkod Tarama</h2>
+          <p class="muted-text">Tüm modern tarayıcılarda (iPhone Safari, Windows Chrome/Edge, Firefox, Android) canlı kamera veya barkod fotoğrafıyla tarama yapabilirsiniz.</p>
 
           <div class="camera-controls">
             <button type="button" id="start-camera-btn" class="btn btn-secondary">Kamerayı Başlat</button>
             <button type="button" id="stop-camera-btn" class="btn btn-ghost" disabled>Kamerayı Durdur</button>
+            <label class="btn btn-ghost file-btn" for="barcode-photo-input">
+              Fotoğraftan Oku
+              <input id="barcode-photo-input" type="file" accept="image/*" capture="environment" class="sr-only">
+            </label>
           </div>
 
           <div id="camera-status" class="info-banner" role="status" aria-live="polite">
-            Kamera kapalı. Canlı tarama için "Kamerayı Başlat" butonuna tıklayın veya soldaki hızlı demo butonlarını kullanın.
+            Kamera kapalı. Canlı tarama için "Kamerayı Başlat" veya "Fotoğraftan Oku" butonunu kullanabilirsiniz.
           </div>
 
           <div id="camera-viewport" class="camera-viewport hidden">
@@ -290,6 +294,7 @@
     </div>
   </footer>
 
+  <script src="/vendor/zxing.min.js" defer></script>
   <script src="/app.js" defer></script>
 </body>
 </html>
