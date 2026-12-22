@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BarkoSağlık — Barkod Besin &amp; Sağlık Uygunluk Kontrolü</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="app-header">
+    <div class="container header-inner">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">BS</span>
+        <div>
+          <h1 class="brand-title">BarkoSağlık</h1>
+          <p class="brand-subtitle">Barkod Tabanlı Besin Değeri ve Sağlık Uygunluk Kontrolü</p>
+        </div>
+      </div>
+
+      <div id="status-badge" class="status-badge status-loading" role="status" aria-live="polite">
+        <span class="status-dot" aria-hidden="true"></span>
+        <span id="status-text">Sistem durumu kontrol ediliyor…</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="container main-content">
+    <nav class="tab-bar" role="tablist" aria-label="Ana Bölümler">
+      <button
+        type="button"
+        class="tab-btn active"
+        role="tab"
+        id="tab-btn-scan"
+        aria-selected="true"
+        aria-controls="panel-scan"
+        data-tab="scan"
+      >
+        Barkod Tara &amp; Sorgula
+      </button>
+      <button
+        type="button"
+        class="tab-btn"
+        role="tab"
+        id="tab-btn-products"
+        aria-selected="false"
+        aria-controls="panel-products"
+        data-tab="products"
+      >
+        Ürün Yönetimi
+      </button>
+      <button
+        type="button"
+        class="tab-btn"
+        role="tab"
+        id="tab-btn-history"
+        aria-selected="false"
+        aria-controls="panel-history"
+        data-tab="history"
+      >
+        Tarama Geçmişi
+      </button>
+    </nav>
+
+    <!-- SEKME 1: BARKOD TARA & SORGULA -->
+    <section id="panel-scan" class="tab-panel active" role="tabpanel" aria-labelledby="tab-btn-scan">
+      <div class="grid-two">
+        <div class="card">
+          <h2 class="card-title">1. Sağlık Profillerini Seç</h2>
+          <p class="muted-text">100g besin değerleri seçilen tüm profiller için eşzamanlı değerlendirilir.</p>
+
+          <fieldset class="profile-grid">
+            <legend class="sr-only">Sağlık Profilleri</legend>
+            <label class="profile-chip">
+              <input type="checkbox" name="profile" value="diabetes" checked>
+              <span class="chip-body">
+                <strong>Diyabet</strong>
+                <small>Şeker: ≥15g Uygun Değil · 5–15g Dikkat</small>
+              </span>
+            </label>
+            <label class="profile-chip">
+              <input type="checkbox" name="profile" value="hypertension">
+              <span class="chip-body">
+                <strong>Hipertansiyon</strong>
+                <small>Tuz: ≥1.5g Uygun Değil · 0.3–1.5g Dikkat</small>
+              </span>
+            </label>
+            <label class="profile-chip">
+              <input type="checkbox" name="profile" value="cholesterol">
+              <span class="chip-body">
+                <strong>Yüksek Kolesterol</strong>
+                <small>Doymuş Yağ: ≥5g Uygun Değil · 1.5–5g Dikkat</small>
+              </span>
+            </label>
+            <label class="profile-chip">
+              <input type="checkbox" name="profile" value="celiac">
+              <span class="chip-body">
+                <strong>Çölyak</strong>
+                <small>Gluten içeriyorsa Uygun Değil</small>
+              </span>
+            </label>
+          </fieldset>
+
+          <h2 class="card-title mt-lg">2. Barkod Gir veya Hızlı Demo Seç</h2>
+          <form id="scan-form" class="inline-form" novalidate>
+            <label for="barcode-input" class="sr-only">Barkod Numarası</label>
+            <input
+              id="barcode-input"
+              name="barcode"
+              type="text"
+              inputmode="numeric"
+              autocomplete="off"
+              placeholder="Örn: 8690000000011"
+              maxlength="32"
+              required
+            >
+            <button type="submit" class="btn btn-primary" id="scan-submit-btn">Sorgula</button>
+          </form>
+
+          <div class="demo-section">
+            <span class="demo-label">Hızlı Demo Ürünleri:</span>
+            <div class="demo-buttons">
+              <button type="button" class="btn btn-demo" data-demo-barcode="8690000000011">
+                Meyveli Bar (30g Şeker)
+              </button>
+              <button type="button" class="btn btn-demo" data-demo-barcode="8690000000028">
+                Şekersiz Yulaf Bar
+              </button>
+              <button type="button" class="btn btn-demo" data-demo-barcode="8690000000035">
+                Tuzlu Kraker
+              </button>
+              <button type="button" class="btn btn-demo" data-demo-barcode="8690000000042">
+                Glutensiz Pirinç Patlağı
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2 class="card-title">Kamera ile Canlı Barkod Tarama</h2>
+          <p class="muted-text">Tarayıcınızın yerleşik <code>BarcodeDetector</code> arayüzüyle kamera üzerinden barkod okutabilirsiniz.</p>
+
+          <div class="camera-controls">
+            <button type="button" id="start-camera-btn" class="btn btn-secondary">Kamerayı Başlat</button>
+            <button type="button" id="stop-camera-btn" class="btn btn-ghost" disabled>Kamerayı Durdur</button>
+          </div>
+
+          <div id="camera-status" class="info-banner" role="status" aria-live="polite">
+            Kamera kapalı. Canlı tarama için "Kamerayı Başlat" butonuna tıklayın veya soldaki hızlı demo butonlarını kullanın.
+          </div>
+
+          <div id="camera-viewport" class="camera-viewport hidden">
+            <video id="camera-video" autoplay playsinline muted></video>
+            <div class="scan-frame" aria-hidden="true"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- SONUÇ KARTI ALANI -->
+      <section id="scan-result-area" class="result-area" aria-live="polite"></section>
+    </section>
+
+    <!-- SEKME 2: ÜRÜN YÖNETİMİ (CRUD) -->
+    <section id="panel-products" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-products" hidden>
+      <div class="grid-products">
+        <div class="card">
+          <h2 id="product-form-title" class="card-title">Yeni Ürün Ekle</h2>
+          <form id="product-form" class="stacked-form" novalidate>
+            <input type="hidden" id="prod-id" value="">
+
+            <div class="form-row">
+              <label for="prod-barcode">Barkod Numarası *</label>
+              <input id="prod-barcode" type="text" maxlength="32" placeholder="8690000000099" required>
+            </div>
+
+            <div class="form-row">
+              <label for="prod-name">Ürün Adı *</label>
+              <input id="prod-name" type="text" maxlength="200" placeholder="Örn: Tam Tahıllı Bisküvi" required>
+            </div>
+
+            <div class="form-row">
+              <label for="prod-brand">Marka (İsteğe bağlı)</label>
+              <input id="prod-brand" type="text" maxlength="120" placeholder="Örn: Anadolu Gıda">
+            </div>
+
+            <div class="nutrition-inputs">
+              <div class="form-row">
+                <label for="prod-sugar">Şeker (g / 100g) *</label>
+                <input id="prod-sugar" type="number" step="0.01" min="0" max="100" required>
+              </div>
+              <div class="form-row">
+                <label for="prod-salt">Tuz (g / 100g) *</label>
+                <input id="prod-salt" type="number" step="0.01" min="0" max="100" required>
+              </div>
+              <div class="form-row">
+                <label for="prod-fat">Doymuş Yağ (g / 100g) *</label>
+                <input id="prod-fat" type="number" step="0.01" min="0" max="100" required>
+              </div>
+            </div>
+
+            <label class="checkbox-row">
+              <input id="prod-gluten" type="checkbox">
+              <span>Bu ürün gluten içerir</span>
+            </label>
+
+            <div id="product-form-feedback" class="form-feedback" role="alert"></div>
+
+            <div class="form-actions">
+              <button type="submit" class="btn btn-primary" id="product-save-btn">Kaydet</button>
+              <button type="button" class="btn btn-ghost hidden" id="product-cancel-btn">İptal</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="card-header-row">
+            <h2 class="card-title">Kayıtlı Ürünler</h2>
+            <div class="search-box">
+              <label for="product-search" class="sr-only">Ürün veya barkod ara</label>
+              <input id="product-search" type="search" placeholder="Ürün adı, marka veya barkod ara…">
+            </div>
+          </div>
+
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Ürün</th>
+                  <th>Barkod</th>
+                  <th>Şeker</th>
+                  <th>Tuz</th>
+                  <th>D. Yağ</th>
+                  <th>Gluten</th>
+                  <th>İşlem</th>
+                </tr>
+              </thead>
+              <tbody id="products-tbody">
+                <tr>
+                  <td colspan="7" class="empty-cell">Ürünler yükleniyor…</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SEKME 3: TARAMA GEÇMİŞİ -->
+    <section id="panel-history" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-history" hidden>
+      <div class="card">
+        <div class="card-header-row">
+          <div>
+            <h2 class="card-title">Tarama Geçmişi</h2>
+            <p class="muted-text">Tüm değerlendirmeler kalıcı olarak PostgreSQL veritabanında saklanır.</p>
+          </div>
+          <div class="filter-bar" role="group" aria-label="Karar Filtresi">
+            <button type="button" class="btn btn-filter active" data-verdict="">Tümü</button>
+            <button type="button" class="btn btn-filter" data-verdict="UNSUITABLE">Uygun Değil</button>
+            <button type="button" class="btn btn-filter" data-verdict="CAUTION">Dikkatli</button>
+            <button type="button" class="btn btn-filter" data-verdict="SUITABLE">Uygun</button>
+            <button type="button" class="btn btn-ghost" id="history-refresh-btn">Yenile</button>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Tarih</th>
+                <th>Ürün &amp; Barkod</th>
+                <th>Profiller</th>
+                <th>Karar</th>
+                <th>Özet Açıklama</th>
+              </tr>
+            </thead>
+            <tbody id="history-tbody">
+              <tr>
+                <td colspan="5" class="empty-cell">Geçmiş yükleniyor…</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="app-footer">
+    <div class="container footer-inner">
+      <span>BarkoSağlık · CENG413 Yazılım Kalite Standartları Dönem Projesi</span>
+      <span id="footer-uptime">Çalışma süresi: —</span>
+    </div>
+  </footer>
+
+  <script src="/app.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+.git
+.env*
+.local.env
+node_modules/
+*.md
+docs/
+tests/
+.github/
+.vibehub/
