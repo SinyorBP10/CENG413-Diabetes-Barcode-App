@@ -1,14 +1,26 @@
 # Aşama 1: Üretim bağımlılıklarını kilitli lock dosyasından kur
-FROM node:22.12.0-alpine AS deps
+FROM node:22.24.0-alpine AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev && npm cache clean --force
 
-# Aşama 2: Minimum çalışma zamanı (non-root kullanıcı 65532)
-FROM node:22.12.0-alpine AS runtime
+# Aşama 2: Minimum çalışma zamanı (güncel OS paketleri, npm/yarn/corepack temizlenmiş, non-root USER 65532)
+FROM node:22.24.0-alpine AS runtime
 WORKDIR /app
 ENV NODE_ENV=production
 ENV PORT=8080
+
+# OS güvenlik yamalarını uygula ve çalışma zamanında kullanılmayan paket yöneticilerini kaldır
+RUN apk upgrade --no-cache \
+  && rm -rf \
+    /usr/local/lib/node_modules/npm \
+    /usr/local/lib/node_modules/corepack \
+    /usr/local/bin/npm \
+    /usr/local/bin/npx \
+    /usr/local/bin/corepack \
+    /opt/yarn* \
+    /usr/local/bin/yarn \
+    /usr/local/bin/yarnpkg
 
 COPY --from=deps /app/node_modules ./node_modules
 COPY package.json ./
